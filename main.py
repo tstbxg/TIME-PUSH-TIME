@@ -1,6 +1,6 @@
 import requests
 import json
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from zhdate import ZhDate
 
 # 读取配置
@@ -147,28 +147,39 @@ def get_star(astro_name):
         return "运势平稳，万事顺心"
 
 
-# 生日倒计时【改造：同时支持公历字符串 / 农历对象】
+# 生日倒计时【修复 zhdate 参数BUG】
 def calc_birthday(birth_item):
     if not birth_item:
         return ""
     today = date.today()
-    # 农历分支
+
     if isinstance(birth_item, dict) and birth_item.get("lunar") is True:
         lunar_month = birth_item["month"]
         lunar_day = birth_item["day"]
-        try:
-            # 先算今年农历对应的公历
-            solar_dt = ZhDate(today.year, lunar_month, lunar_day).to_datetime()
-            next_birth = solar_dt.date()
-            # 如果今年已经过了，取下一年
-            if next_birth < today:
-                solar_dt = ZhDate(today.year + 1, lunar_month, lunar_day).to_datetime()
-                next_birth = solar_dt.date()
-        except Exception as e:
-            print("农历生日转换异常", e)
+        is_leap = birth_item.get("is_leap", False)
+
+        def get_lunar_to_solar(gregorian_year):
+            """根据【公历年】查找该年内对应农历月日（支持闰月）的公历date"""
+            start = date(gregorian_year, 1, 1)
+            end = date(gregorian_year, 12, 31)
+            curr = start
+            while curr <= end:
+                l_date = ZhDate.from_datetime(datetime.combine(curr, datetime.min.time()))
+                if l_date.lunar_month == lunar_month and l_date.lunar_day == lunar_day and l_date.isleap == is_leap:
+                    return curr
+                curr += timedelta(days=1)
+            return None
+
+        next_birth = get_lunar_to_solar(today.year)
+        if next_birth is None:
             return "生日解析异常"
-    # 公历分支 原始逻辑
+        if next_birth < today:
+            next_birth = get_lunar_to_solar(today.year + 1)
+        if next_birth is None:
+            return "生日解析异常"
+
     else:
+        # 公历生日原有逻辑
         b = datetime.strptime(birth_item, "%Y-%m-%d")
         next_birth = date(today.year, b.month, b.day)
         if next_birth < today:
