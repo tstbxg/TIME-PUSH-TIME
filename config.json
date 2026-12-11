@@ -14,7 +14,7 @@
     "Whether_lucky": true,
     "Whether_star": true,
     "birthday1": {"lunar": true, "month": 3, "day": 9},
-    "birthday2": {"lunar": true, "month": 4, "day": 13},
+    "birthday2": {"lunar": true, "month": 3, "day": 13},
     "birthday3": "",
     "tianxing_key": "7e4342d0d8f8d927af149d07be9747a5",
     "qweather_key": "05b0e524f3f34c07a66ae061dc4c6ff9",
