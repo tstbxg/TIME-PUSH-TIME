@@ -1,11 +1,11 @@
 import requests
 import json
 from datetime import datetime, date
+from zhdate import ZhDate
 
 # 读取配置
 with open("config.json", "r", encoding="utf-8") as f:
     cfg = json.load(f)
-
 APP_ID = cfg["app_id"]
 APP_SECRET = cfg["app_secret"]
 TEMPLATE_ID = cfg["template_id"]
@@ -16,7 +16,6 @@ BIRTHDAY1 = cfg["birthday1"]
 BIRTHDAY2 = cfg["birthday2"]
 BIRTHDAY3 = cfg.get("birthday3", "")
 ASTRO = cfg.get("astro", "aries")
-
 # 功能开关
 SWITCH_CAIHONGPI = cfg.get("Whether_caihongpi", True)
 SWITCH_LIZHI = cfg.get("Whether_lizhi", True)
@@ -55,7 +54,8 @@ weather_code_map = {
     99: "强雷暴"
 }
 
-# Open-Meteo 广州 23.13,113.27 实时天气+当前温度
+
+# Open‑Meteo 广州 23.13,113.27 实时天气+当前温度
 def get_weather():
     params = {
         "latitude": 23.13,
@@ -147,15 +147,33 @@ def get_star(astro_name):
         return "运势平稳，万事顺心"
 
 
-# 生日倒计时
-def calc_birthday(birth_str):
-    if not birth_str:
+# 生日倒计时【改造：同时支持公历字符串 / 农历对象】
+def calc_birthday(birth_item):
+    if not birth_item:
         return ""
-    b = datetime.strptime(birth_str, "%Y-%m-%d")
     today = date.today()
-    next_birth = date(today.year, b.month, b.day)
-    if next_birth < today:
-        next_birth = date(today.year + 1, b.month, b.day)
+    # 农历分支
+    if isinstance(birth_item, dict) and birth_item.get("lunar") is True:
+        lunar_month = birth_item["month"]
+        lunar_day = birth_item["day"]
+        try:
+            # 先算今年农历对应的公历
+            solar_dt = ZhDate(today.year, lunar_month, lunar_day).to_datetime()
+            next_birth = solar_dt.date()
+            # 如果今年已经过了，取下一年
+            if next_birth < today:
+                solar_dt = ZhDate(today.year + 1, lunar_month, lunar_day).to_datetime()
+                next_birth = solar_dt.date()
+        except Exception as e:
+            print("农历生日转换异常", e)
+            return "生日解析异常"
+    # 公历分支 原始逻辑
+    else:
+        b = datetime.strptime(birth_item, "%Y-%m-%d")
+        next_birth = date(today.year, b.month, b.day)
+        if next_birth < today:
+            next_birth = date(today.year + 1, b.month, b.day)
+
     diff = (next_birth - today).days
     if diff == 0:
         return "🎂今天生日！生日快乐！"
@@ -175,13 +193,11 @@ if __name__ == "__main__":
     if not token:
         print("access_token 获取失败")
         exit()
-
     today_str = datetime.now().strftime("%Y-%m-%d")
     love_days = calc_love_day(LOVE_START)
     b1_text = calc_birthday(BIRTHDAY1)
     b2_text = calc_birthday(BIRTHDAY2)
     b3_text = calc_birthday(BIRTHDAY3)
-
     weather_text = get_weather()
     chp_text = get_caihongpi() if SWITCH_CAIHONGPI else ""
     lizhi_text = get_lizhi() if SWITCH_LIZHI else ""
@@ -190,7 +206,6 @@ if __name__ == "__main__":
     health_text = get_health() if SWITCH_HEALTH else ""
     lucky_text = get_lucky() if SWITCH_LUCKY else ""
     star_text = get_star(ASTRO) if SWITCH_STAR else ""
-
     data = {
         "date": {"value": today_str},
         "love_days": {"value": f"我们在一起{love_days}天"},
@@ -205,7 +220,6 @@ if __name__ == "__main__":
         "lucky": {"value": lucky_text},
         "star": {"value": star_text}
     }
-
     for openid in USER_LIST:
         post_data = {
             "touser": openid,
