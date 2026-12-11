@@ -146,21 +146,18 @@ def calc_birthday(birth_item):
     if isinstance(birth_item, dict) and birth_item.get("lunar") is True:
         lm = birth_item["month"]
         ld = birth_item["day"]
-
-        def get_next_lunar(solar_year):
-            # 先拿该公历年春节对应的农历年份
-            spring = ZhDate.from_datetime(datetime(solar_year, 2, 1))
-            lunar_year = spring.lunar_year
-            d = ZhDate(lunar_year, lm, ld).to_datetime().date()
-            # 如果生成的公历日期 < 当年春节，说明农历生日落在下一个农历年
-            spring_dt = ZhDate(lunar_year,1,1).to_datetime().date()
-            if d < spring_dt:
-                d = ZhDate(lunar_year + 1, lm, ld).to_datetime().date()
-            return d
-
-        next_birth = get_next_lunar(today.year)
-        if next_birth < today:
-            next_birth = get_next_lunar(today.year + 1)
+        # 依次试 3 个连续农历年，保证拿到未来生日
+        for offset in (0, 1, 2):
+            ln = ZhDate.from_datetime(datetime(today.year + offset, 7, 1)).lunar_year
+            try:
+                solar_date = ZhDate(ln, lm, ld).to_datetime().date()
+            except Exception:
+                continue
+            if solar_date >= today:
+                next_birth = solar_date
+                break
+        else:
+            return "生日解析异常"
 
     else:
         b = datetime.strptime(birth_item, "%Y-%m-%d")
