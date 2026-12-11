@@ -1,6 +1,6 @@
 import requests
 import json
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from zhdate import ZhDate
 
 # 读取配置
@@ -16,7 +16,7 @@ BIRTHDAY1 = cfg["birthday1"]
 BIRTHDAY2 = cfg["birthday2"]
 BIRTHDAY3 = cfg.get("birthday3", "")
 ASTRO = cfg.get("astro", "aries")
-# 功能开关
+
 SWITCH_CAIHONGPI = cfg.get("Whether_caihongpi", True)
 SWITCH_LIZHI = cfg.get("Whether_lizhi", True)
 SWITCH_EN = cfg.get("Whether_en", True)
@@ -32,7 +32,6 @@ def get_access_token():
     return res.json().get("access_token")
 
 
-# WMO天气编码转中文
 weather_code_map = {
     0: "晴天",
     1: "晴",
@@ -55,7 +54,6 @@ weather_code_map = {
 }
 
 
-# Open‑Meteo 广州 23.13,113.27 实时天气+当前温度
 def get_weather():
     params = {
         "latitude": 23.13,
@@ -77,7 +75,6 @@ def get_weather():
         return "天气暂时获取失败，记得照顾好自己"
 
 
-# 彩虹屁
 def get_caihongpi():
     try:
         res = requests.get("https://api.shadiao.pro/chp", timeout=10)
@@ -87,7 +84,6 @@ def get_caihongpi():
         return "今日也要开开心心"
 
 
-# 励志
 def get_lizhi():
     try:
         res = requests.get("https://api.xygeng.cn/one", timeout=10)
@@ -97,7 +93,6 @@ def get_lizhi():
         return "保持热爱，奔赴美好"
 
 
-# 英文句子
 def get_en_sentence():
     try:
         res = requests.get("https://api.vvhan.com/api/en", timeout=10)
@@ -107,7 +102,6 @@ def get_en_sentence():
         return "Hope everything goes well."
 
 
-# 温馨提示
 def get_tip():
     try:
         res = requests.get("https://api.qqsuu.cn/api/dm-tips", timeout=10)
@@ -117,7 +111,6 @@ def get_tip():
         return "好好休息，照顾好自己"
 
 
-# 健康小知识
 def get_health():
     try:
         res = requests.get("https://api.qqsuu.cn/api/dm-health", timeout=10)
@@ -127,7 +120,6 @@ def get_health():
         return "规律作息，身体健康最重要"
 
 
-# 今日好运
 def get_lucky():
     try:
         res = requests.get("https://api.qqsuu.cn/api/dm-lucky", timeout=10)
@@ -137,7 +129,6 @@ def get_lucky():
         return "今日好运在线"
 
 
-# 星座运势
 def get_star(astro_name):
     try:
         res = requests.get(f"https://api.qqsuu.cn/api/dm-star?astro={astro_name}", timeout=10)
@@ -147,37 +138,31 @@ def get_star(astro_name):
         return "运势平稳，万事顺心"
 
 
-# 生日倒计时【去掉 isleap 报错点，普通农历月可用】
 def calc_birthday(birth_item):
     if not birth_item:
         return ""
     today = date.today()
 
     if isinstance(birth_item, dict) and birth_item.get("lunar") is True:
-        lunar_month = birth_item["month"]
-        lunar_day = birth_item["day"]
+        lm = birth_item["month"]
+        ld = birth_item["day"]
 
-        def get_lunar_to_solar(gregorian_year):
-            start = date(gregorian_year, 1, 1)
-            end = date(gregorian_year, 12, 31)
-            curr = start
-            while curr <= end:
-                l_date = ZhDate.from_datetime(datetime.combine(curr, datetime.min.time()))
-                if l_date.lunar_month == lunar_month and l_date.lunar_day == lunar_day:
-                    return curr
-                curr += timedelta(days=1)
-            return None
+        def get_next_lunar(solar_year):
+            # 先拿该公历年春节对应的农历年份
+            spring = ZhDate.from_datetime(datetime(solar_year, 2, 1))
+            lunar_year = spring.lunar_year
+            d = ZhDate(lunar_year, lm, ld).to_datetime().date()
+            # 如果生成的公历日期 < 当年春节，说明农历生日落在下一个农历年
+            spring_dt = ZhDate(lunar_year,1,1).to_datetime().date()
+            if d < spring_dt:
+                d = ZhDate(lunar_year + 1, lm, ld).to_datetime().date()
+            return d
 
-        next_birth = get_lunar_to_solar(today.year)
-        if next_birth is None:
-            return "生日解析异常"
+        next_birth = get_next_lunar(today.year)
         if next_birth < today:
-            next_birth = get_lunar_to_solar(today.year + 1)
-        if next_birth is None:
-            return "生日解析异常"
+            next_birth = get_next_lunar(today.year + 1)
 
     else:
-        # 公历生日原有逻辑
         b = datetime.strptime(birth_item, "%Y-%m-%d")
         next_birth = date(today.year, b.month, b.day)
         if next_birth < today:
@@ -190,7 +175,6 @@ def calc_birthday(birth_item):
         return f"还有{diff}天"
 
 
-# 恋爱天数
 def calc_love_day(start_date):
     start = datetime.strptime(start_date, "%Y-%m-%d").date()
     today = date.today()
@@ -215,6 +199,10 @@ if __name__ == "__main__":
     health_text = get_health() if SWITCH_HEALTH else ""
     lucky_text = get_lucky() if SWITCH_LUCKY else ""
     star_text = get_star(ASTRO) if SWITCH_STAR else ""
+
+    print(f"DEBUG生日1:{b1_text}")
+    print(f"DEBUG生日2:{b2_text}")
+
     data = {
         "date": {"value": today_str},
         "love_days": {"value": f"我们在一起{love_days}天"},
