@@ -1,6 +1,7 @@
 import requests
 import json
 from datetime import datetime, date
+from lunardate import LunarDate
 
 # 读取配置
 with open("config.json", "r", encoding="utf-8") as f:
@@ -137,27 +138,17 @@ def get_star(astro_name):
         return "运势平稳，万事顺心"
 
 
-def lunar_to_gregorian(lunar_year, lunar_month, lunar_day):
-    """调用接口：农历转公历，返回 date 对象"""
-    url = f"https://api.qqsuu.cn/api/lunar?type=lunar&year={lunar_year}&month={lunar_month}&day={lunar_day}"
-    resp = requests.get(url, timeout=12)
-    j = resp.json()
-    solar_str = j["data"]["gregorian"]
-    return datetime.strptime(solar_str, "%Y-%m-%d").date()
-
-
-def get_next_lunar_birthday(lunar_month, lunar_day):
-    """获取下一次农历月日对应的公历日期"""
+def get_next_lunar_birthday(lm, ld):
     today = date.today()
-    # 尝试今年、明年、后年
-    for offset in [0, 1, 2]:
-        ly = today.year + offset
+    for offset in (0, 1, 2):
+        y = today.year + offset
         try:
-            d = lunar_to_gregorian(ly, lunar_month, lunar_day)
+            d = LunarDate(y, lm, ld).toSolarDate()
             if d >= today:
                 return d
-        except Exception as e:
-            print("农历转换接口异常", e)
+        except ValueError:
+            # 遇上不存在的农历日期（比如闰月相关）跳过
+            continue
     return None
 
 
@@ -166,7 +157,6 @@ def calc_birthday(birth_item):
         return ""
     today = date.today()
 
-    # 农历生日分支
     if isinstance(birth_item, dict) and birth_item.get("lunar") is True:
         lm = birth_item["month"]
         ld = birth_item["day"]
@@ -174,7 +164,6 @@ def calc_birthday(birth_item):
         if next_birth is None:
             return "生日解析异常"
     else:
-        # 公历生日分支
         b = datetime.strptime(birth_item, "%Y-%m-%d")
         next_birth = date(today.year, b.month, b.day)
         if next_birth < today:
